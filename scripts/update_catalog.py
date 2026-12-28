@@ -39,6 +39,7 @@ BRANDS = {
     "voltum": "Voltum",
     "werkel": "Werkel",
     "arlight": "Arlight",
+    "ambrella": "Ambrella",
 }
 
 # Бренды трековых систем на сайте.
@@ -511,6 +512,10 @@ def main():
 
     for brand_key, brand_name in BRANDS.items():
         brand_mask = df[manu_col].apply(normalize_brand) == normalize_brand(brand_name)
+        if brand_key == "ambrella":
+            # в выгрузке бренд может называться и "Ambrella Light"/"Ambrella Volt"
+            brand_mask = df[manu_col].apply(normalize_brand).str.startswith(("ambrella", "амбрелла"))
+            log(f"Ambrella: значения производителя в выгрузке: {sorted(df.loc[brand_mask, manu_col].astype(str).unique())}")
         if electro_mask is not None:
             brand_df = df[brand_mask & electro_mask].copy()
         else:
