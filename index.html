@@ -78,10 +78,13 @@
   .category-cell.active .radio-dot::after{content:'';width:9px;height:9px;border-radius:50%;background:var(--copper-bright);}
 
   .brand-switch{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:1px;background:var(--border);border-bottom:1px solid var(--border);}
-  .brand-cell{background:var(--surface);padding:16px 24px;cursor:pointer;display:flex;align-items:center;gap:12px;transition:.15s;}
+  .brand-cell{background:var(--surface);padding:9px 18px;cursor:pointer;display:flex;align-items:center;gap:12px;transition:.15s;}
+  .series-row{display:flex;flex-wrap:wrap;gap:7px;align-items:center;padding:8px 24px;background:var(--surface2);border-bottom:1px solid var(--border);}
+  .series-row .lbl{font-size:11px;color:var(--text-mute);text-transform:uppercase;letter-spacing:.05em;}
+  .series-row .pill{padding:4px 12px;font-size:12px;}
   .brand-cell:hover{background:var(--surface2);}
   .brand-cell.active{background:var(--surface3);box-shadow:inset 0 -3px 0 var(--copper);}
-  .brand-cell .bname{font-family:'Oswald',sans-serif;text-transform:uppercase;letter-spacing:.04em;font-size:16px;font-weight:600;color:var(--text);}
+  .brand-cell .bname{font-family:'Oswald',sans-serif;text-transform:uppercase;letter-spacing:.04em;font-size:14px;font-weight:600;color:var(--text);}
   .brand-cell.active .bname{color:var(--copper-bright);}
   .brand-cell .bsub{font-size:11.5px;color:var(--text-mute);margin-top:1px;}
   .brand-cell .bcount{margin-left:auto;font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--text-mute);border:1px solid var(--border);border-radius:20px;padding:4px 10px;white-space:nowrap;}
@@ -270,6 +273,7 @@
 
 <div class="category-switch" id="categorySwitch"></div>
 <div class="brand-switch" id="brandSwitch"></div>
+<div id="seriesRow" style="display:none;"></div>
 <div class="track-filters" id="trackFilters" style="display:none;"></div>
 
 <div class="toolbar-wrap">
@@ -326,16 +330,23 @@
 let VOLTUM_PRODUCTS = [];
 let WERKEL_PRODUCTS = [];
 let ARLIGHT_PRODUCTS = [];
+let VOLTUM_S60_PRODUCTS = [];
+let VOLTUM_M25_PRODUCTS = [];
+let VOLTUM_S80_PRODUCTS = [];
+let AMBRELLA_PRODUCTS = [];
 let TRACK_PRODUCTS = [];
 let CUSTOM_PRODUCTS = []; // товары, добавленные вручную (не из каталога)
 let ALL_PRODUCTS = [];
 
 // Раздел ("категория верхнего уровня") -> какие бренды в нём показывать.
 // 'scheme' — не бренд, а визуальный подбор по схеме трековой системы.
+// серии Voltum (ключ 'voltum' — это S70), в этом порядке идут кнопки
+const VOLTUM_SERIES = {voltum_s60:'S60', voltum:'S70', voltum_s80:'S80', voltum_m25:'M25'};
+
 const TOP_CATEGORIES = {
   electro: {
     label:'Электроустановка', sub:'Розетки, выключатели, светорегуляторы и другая электрофурнитура',
-    brands:['voltum','werkel','arlight'],
+    brands:['voltum','ambrella','arlight','werkel'],
   },
   track: {
     label:'Трековые системы', sub:'Шинопроводы, трековые светильники и компоненты',
@@ -356,6 +367,10 @@ const BRAND_META = {
     typeOrder:['Розетки','Акустические розетки','Выключатели','Переключатели','Светорегуляторы','Терморегуляторы','Подсветки','Датчики движения','Вывод кабеля','Заглушки','Рамки','Накладки/клавиши','Механизмы','Запчасти'],
     hasColors:true,
   },
+  voltum_s60: {label:'Voltum S60', sub:'Электрофурнитура Voltum серии S60', hasColors:true},
+  voltum_m25: {label:'Voltum M25', sub:'Электрофурнитура Voltum серии M25', hasColors:true},
+  voltum_s80: {label:'Voltum S80', sub:'Электрофурнитура Voltum серии S80', hasColors:true},
+  ambrella: {label:'Ambrella', sub:'Электроустановочные изделия Ambrella', hasColors:true},
   werkel: {
     label:'Werkel', sub:'Электрофурнитура и модульное оборудование',
     typeOrder:['Розетки','Выключатели','Переключатели','Светорегуляторы','Терморегуляторы','Подсветки','Датчики движения','Вывод кабеля','Заглушки','Изоляторы','Кнопки звонка','Коробки для накладного монтажа','Распределительные коробки','Рамки','Автоматические выключатели','Дифференциальные автоматы','Устройства защитного отключения','Реле напряжения','Кабеля','Провода','Лючки для розеток','Модульные розетки','Встроенные','Запчасти'],
@@ -376,6 +391,7 @@ const BRAND_META = {
     isScheme:true,
   },
 };
+BRAND_META.voltum_s60.typeOrder = BRAND_META.voltum_s80.typeOrder = BRAND_META.voltum_m25.typeOrder = BRAND_META.voltum.typeOrder;
 function brandLabel(p){
   if(typeof p === 'string') p = {b:p}; // backward-compat if called with a bare brand key
   if(p.b === 'track') return p.br || 'Трековые системы';
@@ -429,6 +445,10 @@ function currentProducts(){
   if(state.brand==='voltum') return VOLTUM_PRODUCTS;
   if(state.brand==='werkel') return WERKEL_PRODUCTS;
   if(state.brand==='arlight') return ARLIGHT_PRODUCTS;
+  if(state.brand==='voltum_s60') return VOLTUM_S60_PRODUCTS;
+  if(state.brand==='voltum_m25') return VOLTUM_M25_PRODUCTS;
+  if(state.brand==='voltum_s80') return VOLTUM_S80_PRODUCTS;
+  if(state.brand==='ambrella') return AMBRELLA_PRODUCTS;
   const trackBrandName = TRACK_BRAND_DISPLAY[state.brand];
   if(trackBrandName) return TRACK_PRODUCTS.filter(p=>p.br===trackBrandName);
   return [];
@@ -439,6 +459,10 @@ function brandProductCount(brandKey){
   if(brandKey==='voltum') return VOLTUM_PRODUCTS.length;
   if(brandKey==='werkel') return WERKEL_PRODUCTS.length;
   if(brandKey==='arlight') return ARLIGHT_PRODUCTS.length;
+  if(brandKey==='voltum_s60') return VOLTUM_S60_PRODUCTS.length;
+  if(brandKey==='voltum_m25') return VOLTUM_M25_PRODUCTS.length;
+  if(brandKey==='voltum_s80') return VOLTUM_S80_PRODUCTS.length;
+  if(brandKey==='ambrella') return AMBRELLA_PRODUCTS.length;
   const trackBrandName = TRACK_BRAND_DISPLAY[brandKey];
   if(trackBrandName) return TRACK_PRODUCTS.filter(p=>p.br===trackBrandName).length;
   return 0;
@@ -487,32 +511,45 @@ function renderBrandSwitch(){
   });
 
   const brandKeys = TOP_CATEGORIES[state.topCategory].brands;
+  const seriesKeys = Object.keys(VOLTUM_SERIES);
+  const isVoltum = !!VOLTUM_SERIES[state.brand];
   el.innerHTML = brandKeys.map(b=>{
     const m = BRAND_META[b];
-    let countLabel;
-    if(m.isScheme) countLabel = 'визуальный подбор';
-    else{
-      const count = brandProductCount(b);
+    const keys = b==='voltum' ? seriesKeys : [b];
+    const active = b==='voltum' ? isVoltum : state.brand===b;
+    let countLabel = 'визуальный подбор', cartNote = '';
+    if(!m.isScheme){
+      const count = keys.reduce((s,k)=>s+brandProductCount(k),0);
+      const inCart = keys.reduce((s,k)=>s+(cartByBrand[k]||0),0);
       countLabel = count ? count+' товаров' : 'наполняется';
+      if(inCart) cartNote = ' · '+inCart+' в КП';
     }
-    const cartNote = (!m.isScheme && cartByBrand[b]) ? ' · '+cartByBrand[b]+' в КП' : '';
-    return `<div class="brand-cell ${state.brand===b?'active':''}" data-brand="${b}">
+    return `<div class="brand-cell ${active?'active':''}" data-brand="${b}">
       <span class="radio-dot"></span>
-      <div>
-        <div class="bname">${m.label}</div>
-        <div class="bsub">${m.sub}</div>
-      </div>
+      <div class="bname">${b==='voltum' ? 'Voltum' : m.label}</div>
       <span class="bcount">${countLabel}${cartNote}</span>
     </div>`;
   }).join('');
+  const pickBrand = brand=>{
+    if(state.brand===brand) return;
+    state.brand = brand;
+    resetFiltersForNewBrand();
+    render();
+  };
   el.querySelectorAll('.brand-cell').forEach(cell=>{
     cell.addEventListener('click', ()=>{
-      if(state.brand===cell.dataset.brand) return;
-      state.brand = cell.dataset.brand;
-      resetFiltersForNewBrand();
-      render();
+      if(cell.dataset.brand==='voltum' && VOLTUM_SERIES[state.brand]) return; // серия уже выбрана
+      pickBrand(cell.dataset.brand);
     });
   });
+
+  const sr = document.getElementById('seriesRow');
+  sr.style.display = isVoltum ? '' : 'none';
+  sr.innerHTML = !isVoltum ? '' : `<div class="series-row">
+      <span class="lbl">Серия Voltum:</span>
+      ${seriesKeys.map(k=>`<div class="pill ${state.brand===k?'active':''}" data-series="${k}">${VOLTUM_SERIES[k]} (${brandProductCount(k)})${cartByBrand[k]?' · '+cartByBrand[k]+' в КП':''}</div>`).join('')}
+    </div>`;
+  sr.querySelectorAll('[data-series]').forEach(p=>p.addEventListener('click', ()=>pickBrand(p.dataset.series)));
 
   const tf = document.getElementById('trackFilters');
   const isTrackBrand = !!TRACK_BRAND_DISPLAY[state.brand];
@@ -704,7 +741,7 @@ function renderGrid(){
         <div class="type">${p.t}</div>
         <div class="name">${escapeHtml(cleanName(p))}</div>
         <div class="art">${p.a}</div>
-        ${p.c ? `<div class="color-line"><span class="dot" style="background:${colorHex(p.c)}"></span>${escapeHtml(p.c)}</div>` : (p.b==='voltum' ? `<div class="color-line" style="color:var(--text-mute);">без накладки (универсальный)</div>` : '')}
+        ${p.c ? `<div class="color-line"><span class="dot" style="background:${colorHex(p.c)}"></span>${escapeHtml(p.c)}</div>` : (p.b.startsWith('voltum') ? `<div class="color-line" style="color:var(--text-mute);">без накладки (универсальный)</div>` : '')}
         ${specLine(p)}
         <div class="bottom-row">
           <span class="price">${fmt(p.p)} ₽</span>
@@ -937,7 +974,7 @@ function loadHistoryEntry(id){
   (entry.customProducts||[]).forEach(p=>{
     if(!CUSTOM_PRODUCTS.find(x=>x.a===p.a)) CUSTOM_PRODUCTS.push(p);
   });
-  ALL_PRODUCTS = VOLTUM_PRODUCTS.concat(WERKEL_PRODUCTS, ARLIGHT_PRODUCTS, TRACK_PRODUCTS, CUSTOM_PRODUCTS);
+  ALL_PRODUCTS = VOLTUM_PRODUCTS.concat(VOLTUM_S60_PRODUCTS, VOLTUM_M25_PRODUCTS, VOLTUM_S80_PRODUCTS, WERKEL_PRODUCTS, ARLIGHT_PRODUCTS, AMBRELLA_PRODUCTS, TRACK_PRODUCTS, CUSTOM_PRODUCTS);
   state.cart = entry.cart || {};
   state.rooms = entry.rooms || [];
   state.itemDiscounts = entry.itemDiscounts || {};
@@ -1431,6 +1468,15 @@ async function fetchJsonSafe(url, fallback){
 let DATA_VERSION = String(Date.now()); // запасной вариант, если updated-at.json недоступен
 function withVersion(url){ return url + (url.includes('?') ? '&' : '?') + 'v=' + encodeURIComponent(DATA_VERSION); }
 
+// S60 и M25 приходят в voltum-products.json вместе с S70 — различаем по артикулу
+function splitVoltumSeries(){
+  const take = (prefix, brand) => VOLTUM_PRODUCTS.filter(p=>p.a.startsWith(prefix)).map(p=>Object.assign(p, {b:brand}));
+  VOLTUM_S60_PRODUCTS = take('VLR', 'voltum_s60');
+  VOLTUM_M25_PRODUCTS = take('VLM', 'voltum_m25');
+  VOLTUM_S80_PRODUCTS = take('VLF', 'voltum_s80');
+  VOLTUM_PRODUCTS = VOLTUM_PRODUCTS.filter(p=>p.b==='voltum');
+}
+
 async function loadData(){
   const grid = document.getElementById('grid');
   grid.innerHTML = `<div class="empty-msg" style="grid-column:1/-1;">Загружаю каталог...</div>`;
@@ -1459,6 +1505,7 @@ async function loadData(){
     // track-extra.json — опциональные, сайт нормально работает и без них
     TRACK_PRODUCTS = await fetchJsonSafe(withVersion('data/track-products.json'), []);
     ARLIGHT_PRODUCTS = await fetchJsonSafe(withVersion('data/arlight-products.json'), []);
+    AMBRELLA_PRODUCTS = await fetchJsonSafe(withVersion('data/ambrella-products.json'), []);
     const extras = await fetchJsonSafe(withVersion('data/voltum-extra.json'), []);
     const existingArts = new Set(VOLTUM_PRODUCTS.map(p=>p.a));
     extras.forEach(p=>{ if(!existingArts.has(p.a)) VOLTUM_PRODUCTS.push(p); });
@@ -1467,7 +1514,8 @@ async function loadData(){
     const existingTrackArts = new Set(TRACK_PRODUCTS.map(p=>p.a));
     trackExtras.forEach(p=>{ if(!existingTrackArts.has(p.a)) TRACK_PRODUCTS.push(p); });
 
-    ALL_PRODUCTS = VOLTUM_PRODUCTS.concat(WERKEL_PRODUCTS, ARLIGHT_PRODUCTS, TRACK_PRODUCTS, CUSTOM_PRODUCTS);
+    splitVoltumSeries();
+    ALL_PRODUCTS = VOLTUM_PRODUCTS.concat(VOLTUM_S60_PRODUCTS, VOLTUM_M25_PRODUCTS, VOLTUM_S80_PRODUCTS, WERKEL_PRODUCTS, ARLIGHT_PRODUCTS, AMBRELLA_PRODUCTS, TRACK_PRODUCTS, CUSTOM_PRODUCTS);
     const el = document.getElementById('updatedBadge');
     if(el && DATA_VERSION) el.textContent = 'Обновлено: ' + DATA_VERSION;
     render();
